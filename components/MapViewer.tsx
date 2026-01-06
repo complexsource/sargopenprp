@@ -10,12 +10,18 @@ import { defaults as defaultControls, ScaleLine, FullScreen } from 'ol/control'
 import { defaults as defaultInteractions } from 'ol/interaction'
 import { fromLonLat } from 'ol/proj'
 import Overlay from 'ol/Overlay'
+import AuthorityMarkers from './AuthorityMarkers'
+import type { AuthorityData } from './AuthorityMarkers'
 import 'ol/ol.css'
+
+type ViewLevel = 'overview' | 'tps-detail'
 
 interface MapViewerProps {
   center?: [number, number]
   zoom?: number
   onFeatureClick?: (feature: any) => void
+  onAuthorityMarkerClick?: (authority: AuthorityData) => void
+  viewLevel?: ViewLevel
 }
 
 export interface MapViewerRef {
@@ -24,9 +30,11 @@ export interface MapViewerRef {
 }
 
 const MapViewer = forwardRef<MapViewerRef, MapViewerProps>(({
-  center = [72.68, 23.08],
-  zoom = 14,
-  onFeatureClick
+  center = [72.5, 22.5], // Center of Gujarat state
+  zoom = 7, // Zoom level to show entire Gujarat state
+  onFeatureClick,
+  onAuthorityMarkerClick,
+  viewLevel = 'overview'
 }, ref) => {
   const mapRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<Map | null>(null)
@@ -48,7 +56,7 @@ const MapViewer = forwardRef<MapViewerRef, MapViewerProps>(({
     // WMS layers - much faster than WFS for large datasets
     const wmsUrl = '/api/wms' // We'll create a WMS proxy too
 
-    // Final Plot Boundary WMS Layer
+    // Final Plot Boundary WMS Layer - Only visible in TPS detail view
     const plotsLayer = new TileLayer({
       source: new TileWMS({
         url: wmsUrl,
@@ -59,7 +67,7 @@ const MapViewer = forwardRef<MapViewerRef, MapViewerProps>(({
         },
         serverType: 'geoserver',
       }),
-      visible: true, // Visible by default like CTPVD
+      visible: viewLevel === 'tps-detail', // Only visible in detail view
       opacity: 1.0,
       properties: {
         name: 'final_plots',
@@ -67,7 +75,7 @@ const MapViewer = forwardRef<MapViewerRef, MapViewerProps>(({
       }
     })
 
-    // TPS Boundary WMS Layer
+    // TPS Boundary WMS Layer - Visible in both views with different styles
     const tpsLayer = new TileLayer({
       source: new TileWMS({
         url: wmsUrl,
@@ -78,8 +86,8 @@ const MapViewer = forwardRef<MapViewerRef, MapViewerProps>(({
         },
         serverType: 'geoserver',
       }),
-      visible: true, // Visible by default like CTPVD
-      opacity: 1.0,
+      visible: true, // Always visible
+      opacity: viewLevel === 'overview' ? 1.0 : 0.6, // More transparent in detail view
       properties: {
         name: 'tps_boundary',
         title: 'TPS Boundary'
@@ -118,8 +126,14 @@ const MapViewer = forwardRef<MapViewerRef, MapViewerProps>(({
 
     mapInstanceRef.current = map
 
-    // Handle click events - Use WMS GetFeatureInfo
+    // Handle click events - Use WMS GetFeatureInfo (only in TPS detail view)
     map.on('singleclick', async (event) => {
+      // Only handle plot clicks in TPS detail view
+      // In overview mode, AuthorityMarkers component handles clicks
+      if (viewLevel !== 'tps-detail') {
+        return
+      }
+
       const viewResolution = map.getView().getResolution()!
       const projection = map.getView().getProjection()
 
@@ -201,7 +215,7 @@ const MapViewer = forwardRef<MapViewerRef, MapViewerProps>(({
     return () => {
       map.setTarget(undefined)
     }
-  }, [center, zoom, onFeatureClick])
+  }, [center, zoom, onFeatureClick, viewLevel])
 
   // Function to toggle layer visibility (WMS layers load automatically)
   const loadWFSData = useCallback(async (layerName: string, bbox?: number[]) => {
@@ -293,6 +307,14 @@ const MapViewer = forwardRef<MapViewerRef, MapViewerProps>(({
   return (
     <div className="relative w-full h-full">
       <div ref={mapRef} className="w-full h-full" />
+
+      {/* Authority Markers - Only in overview mode */}
+      {viewLevel === 'overview' && mapInstanceRef.current && onAuthorityMarkerClick && (
+        <AuthorityMarkers
+          map={mapInstanceRef.current}
+          onMarkerClick={onAuthorityMarkerClick}
+        />
+      )}
 
       {/* Popup for feature info */}
       <div

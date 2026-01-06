@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { Filter, X, Search, MapPin, Building2, FileText, Maximize2 } from 'lucide-react'
-import { FilterState, buildCQLFilter, getActiveFilterDescriptions } from '@/utils/cqlFilterBuilder'
+import { FilterState, FilterOptions, buildCQLFilter, getActiveFilterDescriptions } from '@/utils/cqlFilterBuilder'
 
 interface FilterPanelProps {
   onFilterChange: (cqlFilter?: string) => void
@@ -10,6 +10,15 @@ interface FilterPanelProps {
 
 export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
   const [filters, setFilters] = useState<FilterState>({})
+  const [filterOptions, setFilterOptions] = useState<FilterOptions>({
+    states: [],
+    districts: [],
+    cities: [],
+    villages: [],
+    authorities: [],
+    statuses: []
+  })
+  const [loading, setLoading] = useState(true)
   const [expandedSections, setExpandedSections] = useState({
     location: true,
     administrative: true,
@@ -17,6 +26,26 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
     area: false,
     search: true
   })
+
+  // Fetch filter options from API
+  useEffect(() => {
+    async function fetchFilterOptions() {
+      try {
+        setLoading(true)
+        const response = await fetch('/api/filter-options')
+        if (response.ok) {
+          const data = await response.json()
+          setFilterOptions(data)
+        }
+      } catch (error) {
+        console.error('Failed to fetch filter options:', error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchFilterOptions()
+  }, [])
 
   // Debounce filter application
   useEffect(() => {
@@ -34,10 +63,10 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
   }
 
   const handleStatusToggle = (status: string) => {
-    setFilters(prev => {
+    setFilters((prev: FilterState) => {
       const currentStatuses = prev.statuses || []
       const newStatuses = currentStatuses.includes(status)
-        ? currentStatuses.filter(s => s !== status)
+        ? currentStatuses.filter((s: string) => s !== status)
         : [...currentStatuses, status]
 
       return {
@@ -97,7 +126,7 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
               type="text"
               placeholder="Search TPS name, FP no, village..."
               value={filters.searchText || ''}
-              onChange={(e) => setFilters(prev => ({
+              onChange={(e) => setFilters((prev: FilterState) => ({
                 ...prev,
                 searchText: e.target.value || undefined
               }))}
@@ -132,17 +161,20 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
               <label className="block text-xs font-medium text-gray-600">State</label>
               <select
                 value={filters.state || ''}
-                onChange={(e) => setFilters(prev => ({
+                onChange={(e) => setFilters((prev: FilterState) => ({
                   ...prev,
                   state: e.target.value || undefined,
                   district: undefined, // Reset dependent filters
                   city: undefined,
                   village: undefined
                 }))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                disabled={loading}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100"
               >
                 <option value="">All States</option>
-                <option value="Gujarat">Gujarat</option>
+                {filterOptions.states.map(state => (
+                  <option key={state} value={state}>{state}</option>
+                ))}
               </select>
             </div>
 
@@ -151,19 +183,19 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
               <label className="block text-xs font-medium text-gray-600">District</label>
               <select
                 value={filters.district || ''}
-                onChange={(e) => setFilters(prev => ({
+                onChange={(e) => setFilters((prev: FilterState) => ({
                   ...prev,
                   district: e.target.value || undefined,
                   city: undefined, // Reset dependent filters
                   village: undefined
                 }))}
-                disabled={!filters.state}
+                disabled={loading}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100"
               >
                 <option value="">All Districts</option>
-                <option value="Ahmedabad">Ahmedabad</option>
-                <option value="Vadodara">Vadodara</option>
-                <option value="Surat">Surat</option>
+                {filterOptions.districts.map(district => (
+                  <option key={district} value={district}>{district}</option>
+                ))}
               </select>
             </div>
 
@@ -172,18 +204,18 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
               <label className="block text-xs font-medium text-gray-600">City</label>
               <select
                 value={filters.city || ''}
-                onChange={(e) => setFilters(prev => ({
+                onChange={(e) => setFilters((prev: FilterState) => ({
                   ...prev,
                   city: e.target.value || undefined,
                   village: undefined // Reset dependent filter
                 }))}
-                disabled={!filters.district}
+                disabled={loading}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100"
               >
                 <option value="">All Cities</option>
-                <option value="Ahmedabad">Ahmedabad</option>
-                <option value="Vadodara">Vadodara</option>
-                <option value="Surat">Surat</option>
+                {filterOptions.cities.map(city => (
+                  <option key={city} value={city}>{city}</option>
+                ))}
               </select>
             </div>
 
@@ -192,17 +224,17 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
               <label className="block text-xs font-medium text-gray-600">Village</label>
               <select
                 value={filters.village || ''}
-                onChange={(e) => setFilters(prev => ({
+                onChange={(e) => setFilters((prev: FilterState) => ({
                   ...prev,
                   village: e.target.value || undefined
                 }))}
-                disabled={!filters.city}
+                disabled={loading}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100"
               >
                 <option value="">All Villages</option>
-                <option value="Naroda_North">Naroda North</option>
-                <option value="Naroda_South">Naroda South</option>
-                <option value="Nikol">Nikol</option>
+                {filterOptions.villages.map(village => (
+                  <option key={village} value={village}>{village}</option>
+                ))}
               </select>
             </div>
           </div>
@@ -233,16 +265,17 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
               <label className="block text-xs font-medium text-gray-600">Authority</label>
               <select
                 value={filters.authority || ''}
-                onChange={(e) => setFilters(prev => ({
+                onChange={(e) => setFilters((prev: FilterState) => ({
                   ...prev,
                   authority: e.target.value || undefined
                 }))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                disabled={loading}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100"
               >
                 <option value="">All Authorities</option>
-                <option value="AMC">AMC</option>
-                <option value="VMC">VMC</option>
-                <option value="SMC">SMC</option>
+                {filterOptions.authorities.map(authority => (
+                  <option key={authority} value={authority}>{authority}</option>
+                ))}
               </select>
             </div>
 
@@ -250,33 +283,18 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
             <div className="space-y-1">
               <label className="block text-xs font-medium text-gray-600">Status</label>
               <div className="space-y-2">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={filters.statuses?.includes('Preliminary') || false}
-                    onChange={() => handleStatusToggle('Preliminary')}
-                    className="rounded border-gray-300 text-blue-600 focus:ring-2 focus:ring-blue-500"
-                  />
-                  <span className="text-sm text-gray-700">Preliminary</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={filters.statuses?.includes('Final') || false}
-                    onChange={() => handleStatusToggle('Final')}
-                    className="rounded border-gray-300 text-blue-600 focus:ring-2 focus:ring-blue-500"
-                  />
-                  <span className="text-sm text-gray-700">Final</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={filters.statuses?.includes('Draft') || false}
-                    onChange={() => handleStatusToggle('Draft')}
-                    className="rounded border-gray-300 text-blue-600 focus:ring-2 focus:ring-blue-500"
-                  />
-                  <span className="text-sm text-gray-700">Draft</span>
-                </label>
+                {filterOptions.statuses.map(status => (
+                  <label key={status} className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={filters.statuses?.includes(status) || false}
+                      onChange={() => handleStatusToggle(status)}
+                      disabled={loading}
+                      className="rounded border-gray-300 text-blue-600 focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                    />
+                    <span className="text-sm text-gray-700">{status}</span>
+                  </label>
+                ))}
               </div>
             </div>
           </div>
@@ -309,7 +327,7 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
                 type="text"
                 placeholder="e.g., Naroda_North_97"
                 value={filters.tpsName || ''}
-                onChange={(e) => setFilters(prev => ({
+                onChange={(e) => setFilters((prev: FilterState) => ({
                   ...prev,
                   tpsName: e.target.value || undefined
                 }))}
@@ -324,7 +342,7 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
                 type="text"
                 placeholder="e.g., 97"
                 value={filters.tpsNo || ''}
-                onChange={(e) => setFilters(prev => ({
+                onChange={(e) => setFilters((prev: FilterState) => ({
                   ...prev,
                   tpsNo: e.target.value || undefined
                 }))}
@@ -339,7 +357,7 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
                 type="text"
                 placeholder="e.g., 28"
                 value={filters.fpNo || ''}
-                onChange={(e) => setFilters(prev => ({
+                onChange={(e) => setFilters((prev: FilterState) => ({
                   ...prev,
                   fpNo: e.target.value || undefined
                 }))}
@@ -376,7 +394,7 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
                   type="number"
                   placeholder="Min"
                   value={filters.areaMin || ''}
-                  onChange={(e) => setFilters(prev => ({
+                  onChange={(e) => setFilters((prev: FilterState) => ({
                     ...prev,
                     areaMin: e.target.value ? Number(e.target.value) : undefined
                   }))}
@@ -386,7 +404,7 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
                   type="number"
                   placeholder="Max"
                   value={filters.areaMax || ''}
-                  onChange={(e) => setFilters(prev => ({
+                  onChange={(e) => setFilters((prev: FilterState) => ({
                     ...prev,
                     areaMax: e.target.value ? Number(e.target.value) : undefined
                   }))}

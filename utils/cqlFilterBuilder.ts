@@ -1,4 +1,7 @@
-import { FilterState } from '@/types/filters'
+import { FilterState, FilterOptions } from '@/types/filters'
+
+// Re-export types for convenience
+export type { FilterState, FilterOptions }
 
 /**
  * Builds a CQL filter string from the filter state
